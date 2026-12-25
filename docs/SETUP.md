@@ -19,6 +19,16 @@ Without the two settings the app works fully on one device; the Drive page then 
 
 Each web address has its own data on a device. Decide on the final address before real records are entered; with Drive connected, the records follow to a new address by themselves once its redirect address is entered at Google.
 
+The Google project must be External and In production, because customers use the app. Personal mode lets only the project's owner sign in.
+
+## Public pages
+
+`/about`, `/privacy` and `/terms`, English and Urdu, are made at build time by `scripts/pages.mjs`. Google asks for them on a verified domain of the owner. `site-info.json` holds the provider's name, contact, host and the date in force; while name and contact are empty the pages say that they are not final. Everyone can read that file. When the code begins to handle data differently, change the page first (`tests/pages.test.ts` watches the main facts).
+
+## Address
+
+One address of the owner's own domain, settled before the first customer. Google wants the home page and the privacy policy on a domain the owner has verified and not on another company's platform, so `vercel.app` does not serve for customers.
+
 The owner's steps are in `docs/GUIDE-ur.md`.
 
 ## Trial and licence key

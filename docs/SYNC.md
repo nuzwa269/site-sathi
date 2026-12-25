@@ -9,9 +9,22 @@ Google's code flow with a small function on the host (`server/google.mjs`). Read
 
 So: the person signs in once per device. The function seals the long-lived key (AES-256-GCM, key derived from the client secret) into a cookie of that browser: HttpOnly, Secure, SameSite=Strict, only this address. The page asks the function for a one-hour access key when it needs one and talks to Drive directly. The function stores nothing and sees no record.
 
-A new sign-in is needed when the browser data is cleared, when access is removed in the Google account, when the app was not used for six months, or when the client secret is replaced. While a Google project is of the kind External and in status Testing, Google ends every sign-in after seven days. Personal mode has no such limit.
+A new sign-in is needed when the browser data is cleared, when access is removed in the Google account, when the app was not used for six months, or when the client secret is replaced. While a Google project is in status Testing, Google ends every sign-in after seven days; In production it does not.
 
-Access asked for: `drive.file`. The app sees only files it made itself.
+Access asked for: `drive.file`. The app sees only files it made itself. Google counts it as non-sensitive: no security review, and no limit of 100 users once the project is In production. The app's name shows on Google's page after brand verification.
+
+## Many customers
+
+All customers use one address, one Google client and one sign-in helper. What keeps them apart:
+
+- An access key from Google opens the Drive of the one account that agreed, and in it only this app's files. There is no key for several accounts and no list of customers anywhere.
+- The helper keeps nothing between requests. It works only with the sealed cookie that came with the request, and cookies do not leave their browser.
+- Records on a device belong to one Google account. If someone else signs in there, nothing is sent until the person decides.
+- Device code, first day and key travel only inside one Drive.
+
+`tests/customers.test.ts` runs six customers at the same time through the helper and the stand-in for Drive and looks into every file.
+
+Shared by all: the client ID, so deleting the project or replacing the client cuts everyone off from the files in Drive (records on the devices stay, each customer then makes a new copy); the client secret, so replacing it asks everyone to sign in again; and Google's allowance, 1,000,000 units a minute for the project. An open app with nothing to do uses about 110 units every two minutes. Google keeps at most 100 sign-ins of one account for one client.
 
 ## In Drive
 
