@@ -1,0 +1,9 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+const css = readFileSync('src/ui/app.css', 'utf8'); const block = (sel: string) => { const b = css.slice(css.indexOf(sel)); return Object.fromEntries([...b.slice(0, b.indexOf('}')).matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,6})/g)].map((m) => [m[1]!, m[2]!])); };
+const lum = (h: string) => { const x = h.length === 4 ? [...h.slice(1)].map((c) => c + c) : h.slice(1).match(/../g)!; const [r, g, b] = x.map((v) => { const c = parseInt(v, 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as [number, number, number]; return 0.2126 * r + 0.7152 * g + 0.0722 * b; }; const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05); };
+describe('readable colors', () => {
+  it.each([[':root {', 4.5], ["[data-theme='dark'] {", 4.5], ["[data-theme='contrast'] {", 7]] as const)('%s', (sel, min) => { const v = { ...block(':root {'), ...block(sel) }; for (const [a, b] of [['ink', 'bg'], ['ink', 'card'], ['ink', 'sunk'], ['muted', 'card'], ['muted', 'bg'], ['muted', 'sunk'], ['pri-ink', 'pri'], ['soft-ink', 'soft'], ['pri', 'card'], ['warn', 'warn-bg'], ['bad', 'bad-bg'], ['good', 'good-bg'], ['bad', 'card'], ['bg', 'ink']] as const) expect(ratio(v[a]!, v[b]!), `${a} on ${b}`).toBeGreaterThanOrEqual(min); });
+  it('touch size and visible focus are set', () => { expect(css).toMatch(/--tap: 44px/); expect(css).toMatch(/:focus-visible \{ outline: 3px/); expect(css).toMatch(/pointer: coarse/); expect(css).toMatch(/prefers-reduced-motion: no-preference/); });
+  it('Urdu titles keep their full height, and the back arrow points the way Urdu is read', () => { expect(css).toMatch(/\.top h1 \{ overflow: clip visible; \}/); expect(css).toMatch(/html\[dir='rtl'\] \.backbtn svg \{ transform: scaleX\(-1\); \}/); });
+});

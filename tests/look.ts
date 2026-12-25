@@ -1,0 +1,8 @@
+/** Latin words a person would read as untranslated, outside typed-in text and names that stay as they are. */
+const KEEP = /Language \/ زبان|\b(Site Sathi|PDF|PNG|JPEG|JPG|HEIC|BOQ|XLSX|CSV|MDF|HDF|LVL|SQLite|OPFS|IndexedDB|WhatsApp|Android|iPhone|Safari|Chrome|Edge|Share|Install app|Add to Home [Ss]creen|ssdb|ssp|CAD|DWG|SketchUp|English|marla|kanal|Alt|PKR|USD|EUR|GBP|AED|SAR|QAR|KWD|OMR|BHD|INR|AUD|CNY|TRY|JPY|Language \/ زبان|QX[\w-]*|docx|xlsx|KB|MB|GB|URL|UPVC|uPVC|PVC|LED|WPC|example|Settings|Plugins|Paste|Files?|key)\b/g;
+export function leftovers(root: HTMLElement) {
+  const c = root.cloneNode(true) as HTMLElement; for (const x of c.querySelectorAll('bdi,.ltr,kbd,textarea,script,style,[lang=en],svg text,svg title')) x.remove(); const l: string[] = [];
+  const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); while (w.nextNode()) l.push(w.currentNode.textContent ?? ''); for (const x of root.querySelectorAll('[aria-label],[placeholder],[title]')) for (const a of ['aria-label', 'placeholder', 'title']) if (x.getAttribute(a)) l.push(x.getAttribute(a)!);
+  return [...new Set(l.map((s) => s.replace(/\S+@\S+/g, '').replace(KEEP, '')).filter((s) => /[A-Za-z]{3,}/.test(s)))];
+}
+export const problems = (root: HTMLElement) => { const out: string[] = []; for (const b of root.querySelectorAll('button:not([hidden]),a[href]')) if (!(b.textContent?.trim() || b.getAttribute('aria-label'))) out.push(`no name: ${b.outerHTML.slice(0, 120)}`); for (const i of root.querySelectorAll('input:not([hidden]),select,textarea')) if (!i.closest('label') && !i.getAttribute('aria-label')) out.push(`no label: ${i.outerHTML.slice(0, 120)}`); for (const b of root.querySelectorAll('button button')) out.push(`nested: ${b.textContent}`); return out; };

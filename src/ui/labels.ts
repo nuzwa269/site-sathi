@@ -1,0 +1,16 @@
+import type { DrawingStatus, Folder, OrderStage, Row, Selection } from '../core/schema';
+type T = (k: string) => string;
+export const folderLabel = (f: Row<'folder'> | { d: Folder }, t: T) => (f.d.key ? t(f.d.name) : f.d.name);
+export const STATUS: Record<DrawingStatus, string> = { draft: 'Draft', submitted: 'Submitted', clientSelected: 'Client selected', issued: 'Issued for work', superseded: 'Superseded', withdrawn: 'Withdrawn' };
+export const STAGE: Record<OrderStage, string> = { inquiry: 'Inquiry', awaitingMeasurement: 'Awaiting measurement', designReview: 'Design review', depositPending: 'Deposit pending', procurement: 'Procurement', production: 'Production', finishing: 'Finishing', ready: 'Ready', partiallyDelivered: 'Partially delivered', installed: 'Installed', completed: 'Completed', cancelled: 'Cancelled' };
+export const SELECTION: Record<Selection, string> = { none: 'Not decided', shortlisted: 'Shortlisted', selected: 'Selected by client', rejected: 'Rejected', changes: 'Changes requested' };
+export const PSTATUS = { enquiry: 'Enquiry', active: 'Active', onHold: 'On hold', completed: 'Completed' } as const;
+export const ZKIND = { floor: 'Floor', room: 'Room', zone: 'Zone', piece: 'Furniture piece' } as const;
+export const ROLE = { client: 'Client', supplier: 'Supplier', worker: 'Worker', consultant: 'Consultant' } as const;
+export const MARK = { present: 'Present', half: 'Half day', absent: 'Absent' } as const;
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+export const REVSTATUS = { draft: 'Draft', final: 'Final', superseded: 'Superseded' } as const;
+export const CLIPKIND = { text: 'Text', link: 'Link', instruction: 'Instruction', measurement: 'Measurement note', price: 'Price note', image: 'Photo', document: 'Document' } as const;
+export const SOURCE: Record<string, string> = { typed: 'Typed', paste: 'Pasted', camera: 'Camera', gallery: 'Gallery', file: 'File', share: 'Shared', drop: 'Dropped', annotation: 'Marked-up copy', text: 'Typed' };
+export const options = (m: Record<string, string>) => Object.entries(m).map(([key, label]) => ({ key, label }));
+export const statusBadge = (s: DrawingStatus): '' | 'good' | 'bad' | 'warn' | 'pri' => (s === 'issued' ? 'good' : s === 'superseded' || s === 'withdrawn' ? 'bad' : 'warn');

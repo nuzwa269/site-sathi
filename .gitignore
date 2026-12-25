@@ -1,0 +1,6 @@
+node_modules
+dist
+*.ssdb
+*.ssp
+*.log
+release

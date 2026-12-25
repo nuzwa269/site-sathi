@@ -1,0 +1,41 @@
+// @vitest-environment jsdom
+import { screen as env } from './domsetup';
+import { act, cleanup } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { open, type Ui } from './ui';
+import { leftovers, problems } from './look';
+import { summaryOf } from '../src/domain/staff';
+import { addDays, localDate } from '../src/core/text';
+afterEach(() => { cleanup(); env.wide = false; sessionStorage.clear(); });
+const today = localDate(), ago = (n: number) => addDays(today, -n); const dialogs = () => document.querySelectorAll('[role=dialog]').length;
+const who = (ui: Ui, name: string) => ui.repo.list('employee').find((e) => e.d.name === name)!;
+const urdu = (ui: Ui) => act(async () => { const x = ui.repo.tx(); x.settings({ lang: 'ur' }); await x.commit(); });
+async function add(ui: Ui, name: string, rate: string, o: { from?: string; monthly?: boolean; full?: boolean; work?: string } = {}) { await ui.go('employees'); await ui.click('New employee'); await ui.fill('Name', name); if (o.work) await ui.fill('Work they do', o.work); if (o.from) await ui.fill('First day of work', o.from); if (o.monthly) await ui.pick('Kind of pay', 'Monthly salary'); await ui.fill(o.monthly ? 'Salary for one month' : 'Pay for one day', rate); if (o.full) await ui.pick('Absent days', 'Do not change the salary'); await ui.click('Save'); await ui.see(name); return who(ui, name); }
+
+describe('employees', () => {
+  it('from Home: add several, mark everyone, pay one, and see what is left', async () => {
+    const ui = await open(); await ui.see('Add your employees'); await ui.click(/Employees and attendance/); expect(location.pathname).toBe('/app/employees'); await ui.click('Add the first employee'); await ui.click('Save'); await ui.see('This is needed.'); await ui.click('Cancel');
+    const a = await add(ui, 'TEST Akram', '1500', { from: ago(3), work: 'TEST Mason' }), b = await add(ui, 'TEST Bilal', '2000', { from: ago(3) }), c = await add(ui, 'TEST Chand', '1200', { from: ago(1) }); expect(a.d).toMatchObject({ currency: 'PKR', from: ago(3), pay: [{ basis: 'daily', rate: 150000, from: ago(3) }] });
+    await ui.go('employees/attendance'); await ui.click('Absent', 1); await ui.click('Mark the other 2 present'); expect(ui.btn('Present', 0).getAttribute('aria-pressed')).toBe('true'); expect(ui.btn('Absent', 1).getAttribute('aria-pressed')).toBe('true'); await ui.click('Day before'); await ui.click('Half day', 0); await ui.click('Day before'); ui.unseen('TEST Chand'); await ui.click('Present', 0); await ui.click('Present', 0);
+    expect(summaryOf(ui.repo, who(ui, 'TEST Akram'))).toMatchObject({ present: 1, half: 1, absent: 0, open: 2, earned: 225000 }); expect(summaryOf(ui.repo, b)).toMatchObject({ absent: 1, earned: 0 }); expect(summaryOf(ui.repo, c)).toMatchObject({ present: 1, earned: 120000 });
+    await ui.go('home'); await ui.see('Today: 2 present, 1 absent, 0 without a mark'); await ui.go(`employee/${a.id}`); await ui.see('PKR 2,250.00'); await ui.click('Record a payment'); await ui.see('Still to pay: PKR 2,250.00'); await ui.fill('Amount', '1000'); await ui.fill('Paid by', 'TEST cash'); await ui.click('Save'); await ui.see('PKR 1,250.00'); await ui.go('employees'); await ui.see('PKR 1,250.00'); await ui.see('PKR 2,450.00');
+    await ui.reload(`employee/${a.id}`); await ui.see('PKR 1,250.00'); await ui.click('Reverse'); await ui.fill('Reason', 'TEST twice'); await ui.click('Save'); await ui.see('Reversed'); expect(summaryOf(ui.repo, who(ui, 'TEST Akram'))).toMatchObject({ paid: 0, balance: 225000 }); ui.close();
+  });
+  it('a monthly salary with and without absent days taken off, a raise, and the last day', async () => {
+    const ui = await open(); const first = `${today.slice(0, 7)}-01`; const cut = await add(ui, 'TEST Cut', '31000', { from: first, monthly: true }), full = await add(ui, 'TEST Full', '31000', { from: first, monthly: true, full: true }); expect(cut.d.pay[0]).toMatchObject({ basis: 'monthly', rate: 3100000, cut: true }); expect(full.d.pay[0]!.cut).toBe(false); expect(ui.repo.list('employee')).toHaveLength(2);
+    await ui.go(`employee/${cut.id}`); await ui.click(`${today}: No mark`); await ui.click('Absent'); await ui.fill('Work done that day', 'TEST ill'); await ui.click('Save'); expect(dialogs()).toBe(0); expect(ui.btn(`${today}: Absent`)).toBeTruthy(); const s = summaryOf(ui.repo, who(ui, 'TEST Cut')); expect(s.absent).toBe(1); expect(s.months[0]!.parts[0]!.halves).toBe(2 * s.months[0]!.days - 2);
+    await ui.click(`${today}: Absent`); expect(ui.field('Work done that day').value).toBe('TEST ill'); await ui.click('Take the mark away'); expect(summaryOf(ui.repo, who(ui, 'TEST Cut')).absent).toBe(0);
+    await ui.go(`employee/${full.id}`); await ui.click('Change the pay'); await ui.fill('From this day on', first); await ui.fill('Salary for one month', '40000'); await ui.click('Save'); await ui.see('Choose a day after the first day of work'); await ui.click('Cancel'); await ui.click('Discard'); expect(who(ui, 'TEST Full').d.pay).toHaveLength(1);
+    await ui.click('Edit', 0); await ui.fill('First day of work', ago(50)); await ui.fill('Last day of work', ago(60)); await ui.click('Save'); await ui.see('The last day is before the first day.'); await ui.fill('Last day of work', ago(1)); await ui.click('Save'); await ui.see('Left'); await ui.click('Change the pay'); await ui.fill('From this day on', ago(10)); await ui.fill('Salary for one month', '40000'); await ui.click('Save'); await ui.see('PKR 40,000.00'); expect(who(ui, 'TEST Full').d.pay.map((p) => [p.from, p.rate])).toEqual([[first, 3100000], [ago(10), 4000000]]); await ui.click('Remove'); expect(who(ui, 'TEST Full').d.pay).toHaveLength(1); ui.close();
+  });
+  it('quick taps one after the other all count', async () => {
+    const ui = await open(); await add(ui, 'TEST Fast', '100'); await ui.go('employees/attendance'); const b = ['Present', 'Half day', 'Absent', 'Half day'].map((n) => ui.btn(n)); await act(async () => { for (const x of b.slice(0, 3)) x.click(); }); await ui.settle(); await ui.settle(); expect(ui.repo.list('attendance')).toHaveLength(1); expect(ui.repo.list('attendance')[0]!.d.mark).toBe('absent'); expect(ui.text()).not.toMatch(/another window|unexpected/); ui.close();
+  });
+  it('can be reached from More, Add, and the lists of the wide screen; trash and back', async () => {
+    const ui = await open(); await ui.go('more'); await ui.click('Employees'); expect(location.pathname).toBe('/app/employees'); await ui.go('home'); await ui.click('Add'); await ui.click('New employee'); expect(location.search).toBe('?new=1'); await ui.fill('Name', 'TEST From Add'); await ui.fill('Pay for one day', '900'); await ui.click('Save'); expect(location.search).toBe(''); const e = who(ui, 'TEST From Add'); await ui.go(`employee/${e.id}`); await ui.click('Move to Trash'); expect(ui.repo.list('employee')).toHaveLength(0); await ui.go('trash'); await ui.see('TEST From Add'); await ui.click('Restore'); expect(ui.repo.list('employee')).toHaveLength(1); ui.close(); cleanup();
+    env.wide = true; const w = await open(); await w.click('Employees'); expect(location.pathname).toBe('/app/employees'); w.close();
+  });
+  it.each([['phone', false], ['wide screen', true]])('in Urdu on a %s, forms included', async (_n, wide) => {
+    env.wide = wide; const ui = await open(); const e = await add(ui, 'اکرم', '1500', { from: ago(40), work: 'مستری' }); await urdu(ui); await ui.reload('home'); const clean = () => { expect(leftovers(document.body)).toEqual([]); expect(problems(document.body)).toEqual([]); }; clean(); await ui.go('employees'); clean(); await ui.click('نیا ملازم'); clean(); await ui.pick('اجرت کی قسم', 'ماہانہ تنخواہ'); clean(); await ui.click('منسوخ'); if (dialogs()) await ui.click('چھوڑ دیں'); await ui.go('employees/attendance'); clean(); await ui.click('حاضر'); await ui.go(`employee/${e.id}`); clean(); await ui.click(`${today}: حاضر`); clean(); await ui.click('منسوخ'); await ui.click('ادائیگی لکھیں'); clean(); await ui.fill('رقم', '۵۰۰'); await ui.click('محفوظ کریں'); expect(summaryOf(ui.repo, who(ui, 'اکرم'))).toMatchObject({ earned: 150000, paid: 50000, balance: 100000 }); await ui.click('اجرت بدلیں'); clean(); ui.close();
+  });
+});
